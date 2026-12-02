@@ -56,7 +56,44 @@ https://github.com/user-attachments/assets/f2c1b455-2d8d-41f7-b6c0-8b85a01c331e
 | AI | OpenRouter (LLM reading, embeddings) |
 | Sources | Telegram (MTProto), pluggable adapters |
 
-How it fits together: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Evaluations and measurements: [docs/RESULTS.md](docs/RESULTS.md).
+## Architecture
+
+A single Rust process collects reports, resolves locations and groups related events. SQLite stores versioned records, content-addressed files hold original messages and media, and a React and MapLibre interface presents the results.
+
+```mermaid
+flowchart LR
+    subgraph Sources
+        TG[Telegram<br/>MTProto]
+        AD[Adapters<br/>X · aircraft · ships]
+        KW[KeelWatch<br/>AIS history]
+        REF[Reference geography<br/>GeoNames · Natural Earth · OSM · marine regions]
+    end
+    subgraph Core["Rust core (Tokio + Axum)"]
+        COL[Collection<br/>watermarks · gaps · backoff]
+        PUB[Publication<br/>atomic, versioned]
+        PROC[Processing<br/>LLM reading · validation · geography]
+        LINK[Event grouping<br/>embeddings + pair review]
+        API[HTTP API + SSE]
+    end
+    subgraph Storage
+        DB[(SQLite WAL<br/>evidence · readings · jobs)]
+        OBJ[(objects/sha256<br/>originals · media)]
+    end
+    UI[React · TypeScript · MapLibre]
+
+    TG --> COL
+    AD --> COL
+    COL --> PUB --> DB
+    COL --> OBJ
+    PUB --> PROC --> PUB
+    PROC --> LINK --> PUB
+    REF --> PROC
+    KW --> API
+    AD -.live layers.-> API
+    DB --> API --> UI
+```
+
+Read the [architecture notes](docs/ARCHITECTURE.md) for the flow of one message and the [results](docs/RESULTS.md) for evaluations and measurements.
 
 ## Run it
 
